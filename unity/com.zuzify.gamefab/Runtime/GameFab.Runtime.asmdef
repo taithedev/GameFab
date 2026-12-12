@@ -1,0 +1,8 @@
+{
+  "name": "GameFab.Runtime",
+  "rootNamespace": "GameFab",
+  "references": [
+    "Unity.Newtonsoft.Json"
+  ],
+  "autoReferenced": true
+}
