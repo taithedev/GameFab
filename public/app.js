@@ -13,15 +13,35 @@ async function studios(preferred){options('studio',await api('/studios'),preferr
 async function titles(preferred){
  const request=++titleRequest, studio=val('studio'), previous=preferred??val('title');
  options('title',[]);await overview();
- const rows=studio?await api('/studios/'+studio+'/titles'):[];
+ let rows;
+ try { rows=studio?await api('/studios/'+studio+'/titles'):[]; }
+ catch(error){if(request===titleRequest&&studio===val('studio'))throw error;return;}
  if(request!==titleRequest||studio!==val('studio'))return;
  options('title',rows,previous);
  await overview();
 }
 function selected(){if(!val('title'))throw Error('Select a title');return '/titles/'+val('title');}
-async function overview(){const request=++overviewRequest,title=val('title');$('setupHint').textContent=!val('studio')?'Create or select a studio to get started.':!title?'Create a title in this studio to get your integration ID.':'Your title is ready. Copy its ID to configure the Unity SDK.';
+async function overview(){
+ const request=++overviewRequest,title=val('title');
+ const current=()=>request===overviewRequest&&title===val('title');
+ $('setupHint').textContent=!val('studio')?'Create or select a studio to get started.':!title?'Create a title in this studio to get your integration ID.':'Your title is ready. Copy its ID to configure the Unity SDK.';
  $('copyTitle').hidden=!title;
- if(!title){for(const id of ['players','active','items'])$(id).textContent='—';$('overview').textContent='Select a title.';return;}const d=await api(selected()+'/overview');if(request!==overviewRequest||title!==val('title'))return;$('players').textContent=d.counts.total;$('active').textContent=d.counts.active_24h;$('items').textContent=d.catalog.length;$('overview').textContent='Title ID: '+val('title')+'\n'+JSON.stringify(d,null,2);}
+ for(const id of ['players','active','items'])$(id).textContent='—';
+ $('overview').textContent=title?'Loading title overview…':'Select a title.';
+ if(!title)return;
+ let d;
+ try {d=await api('/titles/'+title+'/overview');}
+ catch(error){
+  if(!current())return;
+  $('overview').textContent='Could not load this title overview. Refresh to try again.';
+  throw error;
+ }
+ if(!current())return;
+ $('players').textContent=d.counts.total;
+ $('active').textContent=d.counts.active_24h;
+ $('items').textContent=d.catalog.length;
+ $('overview').textContent='Title ID: '+title+'\n'+JSON.stringify(d,null,2);
+}
 function creds(){return {email:val('email'),password:val('password')};}
 bind('register',async()=>{const d=await api('/auth/register',creds());$('password').value='';status(d.message+' · Developer ID: '+d.developerId);});
 bind('resend',async()=>{await api('/auth/resend',creds());status('Verification requested.');});
