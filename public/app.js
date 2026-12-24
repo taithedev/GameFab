@@ -30,7 +30,10 @@ async function overview(){
  $('overview').textContent=title?'Loading title overview…':'Select a title.';
  if(!title)return;
  let d;
- try {d=await api('/titles/'+title+'/overview');}
+ try {
+  d=await api('/titles/'+title+'/overview');
+  if(!Number.isSafeInteger(d.counts?.total)||d.counts.total<0||!Number.isSafeInteger(d.counts?.active_24h)||d.counts.active_24h<0||d.counts.active_24h>d.counts.total||!Array.isArray(d.catalog))throw Error('Unexpected title overview. Refresh to try again.');
+ }
  catch(error){
   if(!current())return;
   $('overview').textContent='Could not load this title overview. Refresh to try again.';

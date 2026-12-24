@@ -28,3 +28,26 @@ test('new title clears old counts immediately and obsolete errors stay silent', 
   assert.match(get('overview').textContent,/Refresh/);
   assert.equal(get('players').textContent,'—');
 });
+
+test('malformed successful response retains retry state and does not display partial metrics', async () => {
+  const elements=new Map();
+  const get=id=>{
+    if(!elements.has(id))elements.set(id,{value:'',textContent:'',addEventListener(){}});
+    return elements.get(id);
+  };
+  let reply;
+  runInNewContext(readFileSync(new URL('../public/app.js',import.meta.url),'utf8'),{
+    document:{getElementById:get}, location:{search:'',pathname:'/'},history:{replaceState(){}},
+    URLSearchParams,fetch:()=>Promise.resolve({ok:true,json:async()=>reply})
+  });
+  get('title').value='title';
+  for(const malformed of [{},{counts:{total:3,active_24h:1},catalog:null},{counts:{total:-1,active_24h:0},catalog:[]}]){
+    reply=malformed;await get('title').onchange();
+    assert.match(get('overview').textContent,/Refresh/);
+    assert.equal(get('players').textContent,'—');
+    assert.equal(get('active').textContent,'—');
+    assert.equal(get('items').textContent,'—');
+  }
+  reply={counts:{total:3,active_24h:1},catalog:[{}]};await get('title').onchange();
+  assert.deepEqual(['players','active','items'].map(id=>get(id).textContent),[3,1,1]);
+});
