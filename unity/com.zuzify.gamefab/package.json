@@ -2,7 +2,7 @@
   "name": "com.zuzify.gamefab",
   "version": "0.2.0",
   "displayName": "GameFab",
-  "description": "The GameFab SDK for Unity. Connects a game to its GameFab title.",
+  "description": "The GameFab SDK for Unity. Player sign-in and profiles for games that use GameFab.",
   "unity": "2022.3",
   "documentationUrl": "https://github.com/taithedev/GameFab/blob/main/unity/com.zuzify.gamefab/README.md",
   "changelogUrl": "https://github.com/taithedev/GameFab/blob/main/unity/com.zuzify.gamefab/CHANGELOG.md",
@@ -17,7 +17,7 @@
   "samples": [
     {
       "displayName": "Quick start",
-      "description": "Reads the title's name and the server time when a scene starts.",
+      "description": "Signs a guest in when a scene starts, and shows the player's ID.",
       "path": "Samples~/QuickStart"
     }
   ]

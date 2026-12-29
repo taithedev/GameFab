@@ -22,6 +22,20 @@ namespace GameFab
         public const string InvalidRequest = "InvalidRequest";
         /// <summary>The call needs a credential that was missing or is no longer valid.</summary>
         public const string Unauthenticated = "Unauthenticated";
+        /// <summary>The email address, username or password is wrong.</summary>
+        public const string InvalidCredentials = "InvalidCredentials";
+        /// <summary>The player is not signed in, or must sign in again.</summary>
+        public const string SessionEnded = "SessionEnded";
+        /// <summary>No player has this sign-in, and creating one was not asked for.</summary>
+        public const string AccountNotFound = "AccountNotFound";
+        /// <summary>The developer does not let games create players.</summary>
+        public const string PlayerCreationDisabled = "PlayerCreationDisabled";
+        /// <summary>Another player has this email address.</summary>
+        public const string EmailTaken = "EmailTaken";
+        /// <summary>Another player has this username.</summary>
+        public const string UsernameTaken = "UsernameTaken";
+        /// <summary>Another player has this display name, and the title wants them to be unique.</summary>
+        public const string DisplayNameTaken = "DisplayNameTaken";
         /// <summary>The caller may not do this.</summary>
         public const string Forbidden = "Forbidden";
         /// <summary>The title's access policy does not allow this call.</summary>

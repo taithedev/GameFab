@@ -4,7 +4,7 @@ Connects a Unity game to its GameFab title. For Unity 2022.3 LTS and later.
 
 ## Status
 
-This is an early version. It has project settings, a connection test, and one call that reads the title's name and the server time. Player sign-in and the other services are added here as the GameFab API gains them.
+This is an early version. It has project settings, a connection test, player sign-in and profiles. The other services are added here as the GameFab API gains them.
 
 - The GameFab API does not have a public address yet, so there is nothing to put in **API address** unless you run the API yourself.
 - WebGL is not supported yet, because the API does not accept calls from web pages.
@@ -34,10 +34,14 @@ The settings are saved in `Assets/GameFab/Resources` and go into your builds. Th
 ```csharp
 using GameFab;
 
+GameFabClient gameFab = GameFabClient.Default;
 try
 {
-    TitleInfo title = await GameFabClient.Default.GetTitleInfoAsync();
-    Debug.Log($"{title.Name}, server time {title.ServerTime}");
+    // Continue the last sign-in, or sign in as a guest.
+    if (!await gameFab.ResumeSessionAsync()) await gameFab.LoginAsGuestAsync();
+
+    PlayerProfile profile = await gameFab.UpdateProfileAsync(new UpdateProfileRequest { DisplayName = "Ann" });
+    Debug.Log($"{profile.DisplayName} is {gameFab.PlayerId}");
 }
 catch (GameFabException error)
 {
@@ -48,8 +52,8 @@ catch (GameFabException error)
 With callbacks instead:
 
 ```csharp
-GameFabClient.Default.GetTitleInfo(
-    title => Debug.Log(title.Name),
+GameFabClient.Default.LoginAsGuestAsync().WithCallbacks(
+    login => Debug.Log(login.PlayerId),
     error => Debug.LogError(error.Message));
 ```
 
@@ -58,5 +62,21 @@ GameFabClient.Default.GetTitleInfo(
 - A call that only reads is tried again after a lost connection or when the service is busy.
 - `GameFabException.Code` is one of `GameFabErrorCodes`. Include `RequestId` when you report a problem.
 - To use another title or environment in code, create `new GameFabClient(new GameFabOptions { ... })`.
+
+## Sign players in
+
+| Method | For |
+|---|---|
+| `LoginAsGuestAsync` | Playing at once, without an account |
+| `RegisterPlayerAsync`, `LoginWithEmailAsync`, `LoginWithUsernameAsync` | Accounts with a password |
+| `LoginWithCustomIdAsync` | An ID that your game chooses. Anyone who knows it can sign in with it |
+| `ResumeSessionAsync` | Continuing the last sign-in when the game starts |
+| `LogoutAsync` | Signing out here, or on every device |
+
+- A session is renewed by itself. The `SessionEnded` event says when the player has to sign in again.
+- A guest exists only on the device. If the game's data is removed, that player cannot be reached again.
+- Sign-ins are kept in PlayerPrefs, which are **not encrypted**. To use the Keychain or another secure store, implement `IGameFabStorage` and pass it to `new GameFabClient(...)`.
+- Each sign-in sends the platform, the device model and the game's version. GameFab keeps them in the player's login history, so mention them in your privacy policy.
+- Password reset, linking several sign-ins to one player, and platform sign-ins such as Steam or Meta are not available yet.
 
 The **Quick start** sample in the Package Manager shows this in a scene.

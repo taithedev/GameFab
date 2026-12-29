@@ -4,16 +4,6 @@ using UnityEngine.Scripting;
 
 namespace GameFab
 {
-    /// <summary>The input of an operation that takes none.</summary>
-    [Preserve]
-    internal sealed class NoInput
-    {
-        [Preserve]
-        public NoInput()
-        {
-        }
-    }
-
     /// <summary>The title and environment that the game is connected to.</summary>
     [Preserve]
     public sealed class TitleInfo

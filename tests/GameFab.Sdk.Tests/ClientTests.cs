@@ -62,7 +62,7 @@ public sealed class ClientTests
             Log = log.Add,
         };
         change?.Invoke(options);
-        var client = new GameFabClient(options, script);
+        var client = new GameFabClient(options, script, new MemoryStorage());
         client.Caller.Wait = (time, _) =>
         {
             waits.Add(time);
@@ -213,7 +213,8 @@ public sealed class ClientTests
     {
         var script = new Script().Answer(429, Error("RateLimited", ",\"retryAfterMs\":200")).Answer(200, Title);
         var client = new GameFabClient(
-            new GameFabOptions { TitleId = "AB12CD34", ApiAddress = "https://api.example.test" }, script);
+            new GameFabOptions { TitleId = "AB12CD34", ApiAddress = "https://api.example.test" }, script,
+            new MemoryStorage());
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Assert.DoesNotThrowAsync(() => client.GetTitleInfoAsync());
         Assert.That(clock.ElapsedMilliseconds, Is.GreaterThanOrEqualTo(200));
@@ -224,8 +225,10 @@ public sealed class ClientTests
     {
         TitleInfo title = null;
         GameFabException error = null;
-        Client(new Script().Answer(200, Title)).GetTitleInfo(result => title = result, _ => Assert.Fail());
-        Client(new Script().Answer(403, Error("ClientApiDisabled"))).GetTitleInfo(_ => Assert.Fail(), e => error = e);
+        Client(new Script().Answer(200, Title)).GetTitleInfoAsync()
+            .WithCallbacks(result => title = result, _ => Assert.Fail());
+        Client(new Script().Answer(403, Error("ClientApiDisabled"))).GetTitleInfoAsync()
+            .WithCallbacks(_ => Assert.Fail(), e => error = e);
         Assert.That(title.Environment, Is.EqualTo("staging"));
         Assert.That(error.Code, Is.EqualTo(GameFabErrorCodes.ClientApiDisabled));
     }

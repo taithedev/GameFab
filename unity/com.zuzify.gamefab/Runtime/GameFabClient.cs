@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using GameFab.Http;
+using Newtonsoft.Json.Linq;
 
 namespace GameFab
 {
@@ -14,10 +15,15 @@ namespace GameFab
         /// <summary>Creates a client. Later changes to <paramref name="options"/> do not affect it.</summary>
         /// <param name="options">The title, environment and address to use.</param>
         /// <param name="transport">What sends the requests. Unity's own networking when left out.</param>
-        public GameFabClient(GameFabOptions options, IGameFabTransport transport = null)
+        /// <param name="storage">Where sign-ins are kept between runs. PlayerPrefs when left out.</param>
+        public GameFabClient(
+            GameFabOptions options, IGameFabTransport transport = null, IGameFabStorage storage = null)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
-            Caller = new Caller(options.Copy(), transport ?? new UnityWebRequestTransport());
+            var own = options.Copy();
+            Caller = new Caller(own, transport ?? new UnityWebRequestTransport());
+            this.storage = storage ?? new PlayerPrefsStorage();
+            storagePrefix = $"GameFab.{(own.TitleId ?? "").ToUpperInvariant()}.{own.Environment}.";
         }
 
         internal Caller Caller { get; }
@@ -29,36 +35,7 @@ namespace GameFab
         /// <exception cref="GameFabException">The call did not succeed.</exception>
         /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
         public Task<TitleInfo> GetTitleInfoAsync(CancellationToken cancellationToken = default) =>
-            Caller.ReadAsync<TitleInfo>("Client/GetTitleInfo", new NoInput(), cancellationToken);
-
-        /// <summary>The same as <see cref="GetTitleInfoAsync"/>, for code that uses callbacks.</summary>
-        /// <param name="succeeded">Receives the result.</param>
-        /// <param name="failed">Receives the reason when the call did not succeed.</param>
-        /// <param name="cancellationToken">Stops the call. Neither callback runs after that.</param>
-        public void GetTitleInfo(
-            Action<TitleInfo> succeeded,
-            Action<GameFabException> failed,
-            CancellationToken cancellationToken = default) =>
-            Report(GetTitleInfoAsync(cancellationToken), succeeded, failed);
-
-        private static async void Report<T>(Task<T> call, Action<T> succeeded, Action<GameFabException> failed)
-        {
-            T result;
-            try
-            {
-                result = await call;
-            }
-            catch (GameFabException error)
-            {
-                failed?.Invoke(error);
-                return;
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            // Outside the try, so that a mistake inside the game's callback is not reported as a failed call.
-            succeeded?.Invoke(result);
-        }
+            Caller.CallAsync<TitleInfo>(
+                "Client/GetTitleInfo", new JObject(), null, Repeat.Safely, cancellationToken);
     }
 }

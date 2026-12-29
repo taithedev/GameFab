@@ -12,8 +12,11 @@ public sealed class GameFabQuickStart : MonoBehaviour
     {
         try
         {
-            var title = await GameFabClient.Default.GetTitleInfoAsync(closing.Token);
-            Debug.Log($"Connected to {title.Name} ({title.Environment}). Server time: {title.ServerTime:u}");
+            var gameFab = GameFabClient.Default;
+            if (!await gameFab.ResumeSessionAsync(closing.Token))
+                await gameFab.LoginAsGuestAsync(cancellationToken: closing.Token);
+            var account = await gameFab.GetAccountInfoAsync(closing.Token);
+            Debug.Log($"Signed in as player {account.PlayerId}, created {account.CreatedAt:u}");
         }
         catch (GameFabException error)
         {

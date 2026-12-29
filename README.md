@@ -4,7 +4,7 @@ GameFab is an independent game backend platform by Tai the dev. This repository 
 
 ## Status
 
-GameFab is being rebuilt from the ground up. The first piece here is an early Unity package, which connects a game to its title. Player sign-in and the other services follow as the GameFab API gains them.
+GameFab is being rebuilt from the ground up. The first piece here is an early Unity package, with player sign-in and profiles. The other services follow as the GameFab API gains them.
 
 ## Unity
 

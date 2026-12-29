@@ -11,6 +11,17 @@ using Newtonsoft.Json.Serialization;
 
 namespace GameFab.Http
 {
+    /// <summary>Whether a call may be sent again when its first answer was lost.</summary>
+    internal enum Repeat
+    {
+        /// <summary>No: the first attempt may have worked, and a second would fail or act twice.</summary>
+        Never,
+        /// <summary>Yes: a second attempt changes nothing more.</summary>
+        Safely,
+        /// <summary>Yes, with a key that lets the service recognise the second attempt.</summary>
+        WithKey,
+    }
+
     /// <summary>Turns an operation into a request, and its answer into a result or an exception.</summary>
     internal sealed class Caller
     {
@@ -39,8 +50,14 @@ namespace GameFab.Http
         /// <summary>Waits between attempts. Tests replace it.</summary>
         internal Func<TimeSpan, CancellationToken, Task> Wait { get; set; } = WaitOnThisThread;
 
-        /// <summary>Calls an operation that only reads, so it can be repeated after any failure.</summary>
-        internal async Task<T> ReadAsync<T>(string operation, object input, CancellationToken cancellationToken)
+        /// <summary>Calls an operation, and tries again after a passing failure.</summary>
+        /// <param name="operation">Its family and name.</param>
+        /// <param name="input">Its input. Fields that are null are sent as null.</param>
+        /// <param name="accessToken">The player's access token, or null for a call that needs none.</param>
+        /// <param name="repeat">What to do when it is not known whether an attempt had an effect.</param>
+        /// <param name="cancellationToken">Stops the call.</param>
+        internal async Task<T> CallAsync<T>(
+            string operation, JObject input, string accessToken, Repeat repeat, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var problem = options.FindProblem();
@@ -50,15 +67,18 @@ namespace GameFab.Http
                     GameFabErrorCodes.NotConfigured, problem + " Set it in Project Settings > GameFab.");
             }
 
+            var headers = new Dictionary<string, string>
+            {
+                ["X-GameFab-Title"] = options.TitleId,
+                ["X-GameFab-Environment"] = options.Environment,
+            };
+            if (accessToken != null) headers["Authorization"] = "Bearer " + accessToken;
+            if (repeat == Repeat.WithKey) headers["Idempotency-Key"] = Guid.NewGuid().ToString("N");
             var request = new GameFabHttpRequest
             {
                 Address = new Uri(options.ApiAddress.TrimEnd('/') + "/v1/" + operation),
-                Headers = new Dictionary<string, string>
-                {
-                    ["X-GameFab-Title"] = options.TitleId,
-                    ["X-GameFab-Environment"] = options.Environment,
-                },
-                Body = Write(input),
+                Headers = headers,
+                Body = input.ToString(Formatting.None),
                 TimeoutSeconds = options.TimeoutSeconds,
             };
 
@@ -69,7 +89,7 @@ namespace GameFab.Http
                 {
                     return await AttemptAsync<T>(operation, request, cancellationToken);
                 }
-                catch (GameFabException error) when (attempt < options.MaxRetries && CanRepeat(error))
+                catch (GameFabException error) when (attempt < options.MaxRetries && CanRepeat(error, repeat))
                 {
                     wait = error.RetryAfter ?? Backoff(attempt);
                 }
@@ -145,18 +165,18 @@ namespace GameFab.Http
                 $"The answer (HTTP {response.Status}) is not one that GameFab gives. Check the API address.",
                 response.Status, requestId, null, retryAfter, inner);
 
-        private static bool CanRepeat(GameFabException error)
+        private static bool CanRepeat(GameFabException error, Repeat repeat)
         {
             if (error.RetryAfter > LongestWait) return false;
             switch (error.HttpStatus)
             {
-                case 0:
-                    return true;
                 case 429:
+                    return true;
+                case 0:
                 case 502:
                 case 503:
                 case 504:
-                    return true;
+                    return repeat != Repeat.Never;
                 default:
                     return false;
             }
@@ -180,15 +200,6 @@ namespace GameFab.Http
 
         private static string Text(JToken token) =>
             token != null && token.Type == JTokenType.String ? token.Value<string>() : null;
-
-        private static string Write(object input)
-        {
-            using (var text = new StringWriter(CultureInfo.InvariantCulture))
-            {
-                Serializer.Serialize(text, input);
-                return text.ToString();
-            }
-        }
 
         private static JObject Read(string body)
         {
