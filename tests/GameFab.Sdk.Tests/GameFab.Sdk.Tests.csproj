@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests the package's own runtime source without Unity. The files that need Unity's native code are left out and
+       stood in for by WithoutUnity.cs; GameFab.Editor.Build checks that they compile. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/com.zuzify.gamefab/Runtime/**/*.cs" LinkBase="Package"
+             Exclude="../../unity/com.zuzify.gamefab/Runtime/**/UnityWebRequestTransport.cs;../../unity/com.zuzify.gamefab/Runtime/GameFabSettings.cs;../../unity/com.zuzify.gamefab/Runtime/GameFabClient.Default.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

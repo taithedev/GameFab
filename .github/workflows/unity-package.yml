@@ -1,0 +1,21 @@
+name: Unity package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: python3 scripts/unity_meta.py
+      - run: dotnet build tests/GameFab.Editor.Build
+      - run: dotnet test tests/GameFab.Sdk.Tests
