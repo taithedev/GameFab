@@ -20,7 +20,7 @@ public sealed class LiveTests
     private sealed class HttpClientTransport : IGameFabTransport
     {
         private static readonly HttpClient Http =
-            new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+            new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
 
         public async Task<GameFabHttpResponse> SendAsync(GameFabHttpRequest request, CancellationToken cancellationToken)
         {

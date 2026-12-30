@@ -6,7 +6,7 @@ Connects a Unity game to its GameFab title. For Unity 2022.3 LTS and later.
 
 This is an early version. It has project settings, a connection test, player sign-in and profiles, saved player data, title configuration, news, the item catalog with purchases, and custom events. The other services are added here as the GameFab API gains them.
 
-- The GameFab API does not have a public address yet, so there is nothing to put in **API address** unless you run the API yourself.
+- GameFab's permanent API address is not decided yet, so the package does not fill it in. Ask the GameFab team for the current one, and expect to change it before you publish a game.
 - WebGL is not supported yet, because the API does not accept calls from web pages.
 
 ## Install
