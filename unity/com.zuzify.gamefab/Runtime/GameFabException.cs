@@ -53,6 +53,24 @@ namespace GameFab
         public const string LastIdentity = "LastIdentity";
         /// <summary>The code from the email is wrong or too old.</summary>
         public const string InvalidCode = "InvalidCode";
+        /// <summary>There is no such item, or it is not for sale now.</summary>
+        public const string ItemNotFound = "ItemNotFound";
+        /// <summary>There is no such store.</summary>
+        public const string StoreNotFound = "StoreNotFound";
+        /// <summary>The player cannot pay the price.</summary>
+        public const string InsufficientFunds = "InsufficientFunds";
+        /// <summary>The player has fewer units than the call needs.</summary>
+        public const string ItemNotOwned = "ItemNotOwned";
+        /// <summary>The price has changed. Read the item again and show the player the new one.</summary>
+        public const string WrongPrice = "WrongPrice";
+        /// <summary>The title does not let games make this change to an inventory.</summary>
+        public const string PlayerOperationDisabled = "PlayerOperationDisabled";
+        /// <summary>Someone else, such as another device, saved first. Read again and decide what to keep.</summary>
+        public const string Conflict = "Conflict";
+        /// <summary>A value is larger than the title allows.</summary>
+        public const string DataTooLarge = "DataTooLarge";
+        /// <summary>There are more keys than the title allows.</summary>
+        public const string TooManyKeys = "TooManyKeys";
         /// <summary>The caller may not do this.</summary>
         public const string Forbidden = "Forbidden";
         /// <summary>The title's access policy does not allow this call.</summary>

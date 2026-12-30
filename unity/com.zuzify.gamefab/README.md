@@ -4,7 +4,7 @@ Connects a Unity game to its GameFab title. For Unity 2022.3 LTS and later.
 
 ## Status
 
-This is an early version. It has project settings, a connection test, player sign-in and profiles. The other services are added here as the GameFab API gains them.
+This is an early version. It has project settings, a connection test, player sign-in and profiles, saved player data, title configuration, news, the item catalog with purchases, and custom events. The other services are added here as the GameFab API gains them.
 
 - The GameFab API does not have a public address yet, so there is nothing to put in **API address** unless you run the API yourself.
 - WebGL is not supported yet, because the API does not accept calls from web pages.
@@ -86,5 +86,40 @@ GameFabClient.Default.LoginAsGuestAsync().WithCallbacks(
 - Sign-ins are kept in PlayerPrefs, which are **not encrypted**. To use the Keychain or another secure store, implement `IGameFabStorage` and pass it to `new GameFabClient(...)`.
 - Each sign-in sends the platform, the device model and the game's version. GameFab keeps them in the player's login history, so mention them in your privacy policy.
 - Platform sign-ins such as Steam or Meta are not available yet.
+
+## Save progress
+
+```csharp
+PlayerData saved = await gameFab.GetPlayerDataAsync();
+await gameFab.UpdatePlayerDataAsync(
+    new Dictionary<string, string> { ["progress"] = json },
+    expectedDataVersion: saved.DataVersion);
+```
+
+With `expectedDataVersion`, the call fails with `Conflict` if another device has saved since, so nothing is overwritten unseen. Players can change what their own game saves. For values they must not change, use read-only data, which only your servers can write.
+
+## Sell items
+
+```csharp
+CatalogItem potion = await gameFab.GetItemByFriendlyIdAsync("potion");
+var purchase = new PurchaseRequest(potion.Id, potion.PriceOptions.Prices[0]);
+await gameFab.PurchaseItemAsync(purchase);
+InventoryPage inventory = await gameFab.GetInventoryItemsAsync();
+```
+
+- Make one `PurchaseRequest` for each time the player decides to buy. If the call fails without a clear answer, send the same object again: it is never paid twice. `SubtractRequest` works the same way.
+- Games can buy and use up items. A title has to allow anything else in its economy settings.
+- These purchases use the player's in-game currency. Buying with real money is not available yet.
+
+## More calls
+
+| Method | What it does |
+|---|---|
+| `GetTitleDataAsync` | Reads your configuration, with overrides for this player |
+| `GetTitleNewsAsync`, `GetMessageOfTheDayAsync` | Reads your announcements |
+| `SearchItemsAsync`, `GetItemsAsync` | Finds items and what a store sells |
+| `GetTransactionHistoryAsync` | Lists what the player got and spent |
+| `WritePlayerEventAsync` | Writes an event of your own |
+| `GetServerTimeAsync` | Gets a time that players cannot change |
 
 The **Quick start** sample in the Package Manager shows this in a scene.

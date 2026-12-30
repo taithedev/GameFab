@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -6,11 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using GameFab;
 using GameFab.Http;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 /// <summary>
 /// Calls a running GameFab API. Set GAMEFAB_TEST_API and GAMEFAB_TEST_TITLE to run it, and
-/// GAMEFAB_TEST_KEY (a secret key of the development environment) for bans. It is skipped otherwise.
+/// GAMEFAB_TEST_KEY (a secret key of the development environment) for what only a server can prepare. It is skipped otherwise.
 /// </summary>
 public sealed class LiveTests
 {
@@ -185,11 +187,124 @@ public sealed class LiveTests
         Assert.That((await two.GetAccountInfoAsync()).Identities.Single().Provider, Is.EqualTo("guest"));
     }
 
-    [Test]
-    public async Task A_reported_and_banned_player_learns_why()
+    /// <summary>
+    /// What a trusted server does. The package has no such calls, because a game must never hold a secret key.
+    /// </summary>
+    private static async Task<JObject> AsServer(string operation, string body)
     {
         var key = Environment.GetEnvironmentVariable("GAMEFAB_TEST_KEY");
         if (string.IsNullOrEmpty(key)) Assert.Ignore("GAMEFAB_TEST_KEY is not set.");
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
+        using var message = new HttpRequestMessage(
+            HttpMethod.Post, Environment.GetEnvironmentVariable("GAMEFAB_TEST_API") + "/v1/" + operation)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+        };
+        message.Headers.Add("X-SecretKey", key);
+        var answer = await http.SendAsync(message);
+        var text = await answer.Content.ReadAsStringAsync();
+        Assert.That(answer.IsSuccessStatusCode, Is.True, text);
+        return (JObject)JObject.Parse(text)["data"];
+    }
+
+    private static async Task<string> Publish(string item) =>
+        (string)(await AsServer("Catalog/CreateDraftItem", "{\"publish\":true,\"item\":" + item + "}"))["item"]["id"];
+
+    [Test]
+    public async Task A_player_buys_with_currency_once_and_uses_the_item_up()
+    {
+        var friendly = "potion-" + Unique();
+        var gold = await Publish("{\"type\":\"currency\",\"title\":{\"NEUTRAL\":\"Gold\"}}");
+        var potion = await Publish(
+            "{\"type\":\"catalogItem\",\"title\":{\"NEUTRAL\":\"Potion\",\"de\":\"Trank\"}," +
+            "\"tags\":[],\"displayProperties\":{\"level\":3}," +
+            "\"alternateIds\":[{\"type\":\"FriendlyId\",\"value\":\"" + friendly + "\"}]," +
+            "\"priceOptions\":{\"prices\":[{\"unitAmount\":2,\"amounts\":[{\"itemId\":\"" + gold + "\",\"amount\":30}]}]}}");
+        var client = Client(TestTitle, "development");
+        await client.LoginAsGuestAsync();
+        await AsServer("Inventory/AddInventoryItems",
+            "{\"entity\":{\"id\":\"" + client.PlayerId + "\"},\"item\":{\"id\":\"" + gold + "\"},\"amount\":50}");
+
+        var item = await client.GetItemByFriendlyIdAsync(friendly);
+        Assert.That(item.Id, Is.EqualTo(potion));
+        Assert.That(item.GetTitle("de"), Is.EqualTo("Trank"));
+        Assert.That(item.GetTitle("fr"), Is.EqualTo("Potion"));
+        Assert.That((int)item.DisplayProperties["level"], Is.EqualTo(3));
+        Assert.That((await client.GetItemsAsync(new[] { potion, gold })).Count, Is.EqualTo(2));
+        Assert.That((await client.SearchItemsAsync(new SearchItemsRequest { Search = "Potion", Count = 100 })).Items
+            .Select(one => one.Id), Does.Contain(potion));
+
+        var purchase = new PurchaseRequest(item.Id, item.PriceOptions.Prices[0]);
+        var bought = await client.PurchaseItemAsync(purchase);
+        var repeated = await client.PurchaseItemAsync(purchase);
+        Assert.That(repeated.TransactionIds, Is.EqualTo(bought.TransactionIds));
+        Assert.That(Code(() => client.PurchaseItemAsync(new PurchaseRequest(item.Id, item.PriceOptions.Prices[0]))),
+            Is.EqualTo(GameFabErrorCodes.InsufficientFunds));
+
+        var use = new SubtractRequest(potion);
+        await client.SubtractItemAsync(use);
+        await client.SubtractItemAsync(use);
+        Assert.That(Code(() => client.SubtractItemAsync(new SubtractRequest(potion, 5))),
+            Is.EqualTo(GameFabErrorCodes.ItemNotOwned));
+        Assert.That(Code(() => client.SubtractItemAsync(new SubtractRequest(gold, 5))),
+            Is.EqualTo(GameFabErrorCodes.PlayerOperationDisabled));
+
+        var held = (await client.GetInventoryItemsAsync()).Items.ToDictionary(one => one.Id, one => one.Amount);
+        Assert.That(held[gold], Is.EqualTo(20));
+        Assert.That(held[potion], Is.EqualTo(1));
+        var history = await client.GetTransactionHistoryAsync(count: 2);
+        Assert.That(history.Transactions.Select(one => one.OperationType), Is.EqualTo(new[] { "Subtract", "Purchase" }));
+        Assert.That(history.ContinuationToken, Is.Not.Null);
+        history = await client.GetTransactionHistoryAsync(count: 2, continuationToken: history.ContinuationToken);
+        Assert.That(history.Transactions.Single().OperationType, Is.EqualTo("Add"));
+    }
+
+    [Test]
+    public async Task Saves_survive_and_a_second_device_cannot_overwrite_them_unseen()
+    {
+        var storage = new MemoryStorage();
+        var one = Client(TestTitle, "development", storage);
+        await one.LoginAsGuestAsync();
+        const string save = "{ \"level\": 7, \"at\": \"2026-01-02T03:04:05Z\" }";
+        var version = await one.UpdatePlayerDataAsync(
+            new Dictionary<string, string> { ["save"] = save, ["old"] = "x" }, expectedDataVersion: 0);
+
+        var two = Client(TestTitle, "development", storage);
+        await two.LoginAsGuestAsync();
+        var read = await two.GetPlayerDataAsync();
+        Assert.That(read.Data["save"].Value, Is.EqualTo(save), "it comes back exactly");
+        Assert.That(read.DataVersion, Is.EqualTo(version));
+        await two.UpdatePlayerDataAsync(new Dictionary<string, string> { ["old"] = null }, read.DataVersion);
+        Assert.That(Code(() => one.UpdatePlayerDataAsync(
+            new Dictionary<string, string> { ["save"] = "{}" }, version)), Is.EqualTo(GameFabErrorCodes.Conflict));
+
+        var stranger = Client(TestTitle, "development");
+        await stranger.LoginAsGuestAsync();
+        Assert.That((await stranger.GetPlayerDataAsync(playerId: one.PlayerId)).Data, Is.Empty);
+        await one.UpdatePlayerDataAsync(new Dictionary<string, string> { ["save"] = save }, isPublic: true);
+        Assert.That((await stranger.GetPlayerDataAsync(new[] { "save" }, one.PlayerId)).Data["save"].Permission,
+            Is.EqualTo("Public"));
+        Assert.That((await one.GetPlayerReadOnlyDataAsync()).Data, Is.Empty);
+    }
+
+    [Test]
+    public async Task A_player_reads_the_configuration_news_and_time_and_writes_an_event()
+    {
+        var key = "k" + Unique();
+        await AsServer("Admin/SetTitleData", "{\"key\":\"" + key + "\",\"value\":\"on\"}");
+        await AsServer("Admin/AddNews", "{\"title\":\"Hello\",\"body\":\"World\"}");
+        var client = Client(TestTitle, "development");
+        await client.LoginAsGuestAsync();
+        Assert.That((await client.GetTitleDataAsync(new[] { key }))[key], Is.EqualTo("on"));
+        Assert.That((await client.GetTitleNewsAsync()).First().Body, Is.EqualTo("World"));
+        Assert.That(await client.GetMessageOfTheDayAsync(), Is.Null);
+        Assert.That(await client.GetServerTimeAsync(), Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromMinutes(5)));
+        Assert.That(await client.WritePlayerEventAsync("level_completed", new JObject { ["level"] = 3 }), Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task A_reported_and_banned_player_learns_why()
+    {
         var good = Client(TestTitle, "development");
         var bad = Client(TestTitle, "development");
         await good.LoginAsGuestAsync();
@@ -197,18 +312,8 @@ public sealed class LiveTests
         var left = await good.ReportPlayerAsync(bad.PlayerId, "Cheats.");
         Assert.That(await good.ReportPlayerAsync(bad.PlayerId), Is.LessThan(left));
 
-        // What a trusted server does. The package has no such call, because a game must never hold a secret key.
-        using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
-        using var ban = new HttpRequestMessage(
-            HttpMethod.Post, Environment.GetEnvironmentVariable("GAMEFAB_TEST_API") + "/v1/Admin/BanUsers")
-        {
-            Content = new StringContent(
-                "{\"bans\":[{\"playerId\":\"" + bad.PlayerId + "\",\"reason\":\"Cheating\",\"durationInHours\":2}]}",
-                Encoding.UTF8, "application/json"),
-        };
-        ban.Headers.Add("X-SecretKey", key);
-        var banned = await http.SendAsync(ban);
-        Assert.That(banned.IsSuccessStatusCode, Is.True, await banned.Content.ReadAsStringAsync());
+        await AsServer("Admin/BanUsers",
+            "{\"bans\":[{\"playerId\":\"" + bad.PlayerId + "\",\"reason\":\"Cheating\",\"durationInHours\":2}]}");
 
         foreach (var call in new AsyncTestDelegate[] { () => bad.GetAccountInfoAsync(), () => bad.LoginAsGuestAsync() })
         {

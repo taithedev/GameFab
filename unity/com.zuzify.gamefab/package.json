@@ -2,7 +2,7 @@
   "name": "com.zuzify.gamefab",
   "version": "0.2.0",
   "displayName": "GameFab",
-  "description": "The GameFab SDK for Unity. Player sign-in and profiles for games that use GameFab.",
+  "description": "The GameFab SDK for Unity. Player sign-in, saved data and items for games that use GameFab.",
   "unity": "2022.3",
   "documentationUrl": "https://github.com/taithedev/GameFab/blob/main/unity/com.zuzify.gamefab/README.md",
   "changelogUrl": "https://github.com/taithedev/GameFab/blob/main/unity/com.zuzify.gamefab/CHANGELOG.md",
