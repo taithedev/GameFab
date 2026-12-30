@@ -4,8 +4,24 @@ GameFab is an independent game backend platform by Tai the dev. This repository 
 
 ## Status
 
-GameFab is being rebuilt from the ground up, and there is no installable SDK on `main` right now. The 0.1.0 development preview has been removed; its source remains in this repository's Git history.
+GameFab is being rebuilt from the ground up. The first piece here is an early Unity package, with player sign-in, saved data and an item catalog. The other services follow as the GameFab API gains them.
 
-The new Unity package will use the same Unity Package Manager location as the preview, `unity/com.zuzify.gamefab`. Installation instructions will be added here when it is ready to install.
+## Unity
+
+In Unity's Package Manager, choose **Add package from git URL** and paste:
+
+    https://github.com/taithedev/GameFab.git?path=/unity/com.zuzify.gamefab
+
+See the [package's guide](unity/com.zuzify.gamefab/README.md) for setup, use and current limits.
+
+## Work on the package
+
+With the .NET 8 SDK and Python 3:
+
+    python3 scripts/unity_meta.py --write
+    dotnet build tests/GameFab.Editor.Build
+    dotnet test tests/GameFab.Sdk.Tests
+
+The first command adds missing `.meta` files. Commit them, and never change the GUID of a published one.
 
 GameFab is not affiliated with Microsoft or PlayFab.

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks that the package, Editor code included, compiles against Unity's own assemblies. The newest Editor
+       assembly on NuGet is 2021.1; a real import in Unity 2022.3 and Unity 6 is still needed before a release. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS0649;NU1701</NoWarn>
+    <!-- CS0649: Unity fills in serialized fields. NU1701: Unity's assemblies name no .NET version. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/com.zuzify.gamefab/Runtime/**/*.cs" LinkBase="Runtime" />
+    <Compile Include="../../unity/com.zuzify.gamefab/Editor/**/*.cs" LinkBase="Editor" />
+    <Compile Include="../../unity/com.zuzify.gamefab/Samples~/**/*.cs" LinkBase="Samples" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <PackageReference Include="Unity3D.SDK" Version="2021.1.14.1" />
+  </ItemGroup>
+</Project>
