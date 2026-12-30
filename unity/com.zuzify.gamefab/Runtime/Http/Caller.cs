@@ -155,7 +155,20 @@ namespace GameFab.Http
                 }
             }
             return new GameFabException(
-                code, Text(error["message"]) ?? code, response.Status, requestId, fields, retryAfter);
+                code, Text(error["message"]) ?? code, response.Status, requestId, fields, retryAfter,
+                Ban(error["ban"] as JObject));
+        }
+
+        private static GameFabBan Ban(JObject ban)
+        {
+            if (ban == null) return null;
+            var end = Text(ban["expiresAt"]);
+            if (end == null) return new GameFabBan(Text(ban["reason"]), null);
+            // An end that cannot be read must not turn into a permanent ban.
+            return DateTimeOffset.TryParse(
+                end, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var expiresAt)
+                ? new GameFabBan(Text(ban["reason"]), expiresAt)
+                : null;
         }
 
         private static GameFabException Unreadable(
@@ -163,7 +176,7 @@ namespace GameFab.Http
             new GameFabException(
                 GameFabErrorCodes.InvalidResponse,
                 $"The answer (HTTP {response.Status}) is not one that GameFab gives. Check the API address.",
-                response.Status, requestId, null, retryAfter, inner);
+                response.Status, requestId, null, retryAfter, null, inner);
 
         private static bool CanRepeat(GameFabException error, Repeat repeat)
         {

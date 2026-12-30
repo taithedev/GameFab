@@ -9,7 +9,8 @@ using GameFab.Http;
 using NUnit.Framework;
 
 /// <summary>
-/// Calls a running GameFab API. Set GAMEFAB_TEST_API and GAMEFAB_TEST_TITLE to run it; it is skipped otherwise.
+/// Calls a running GameFab API. Set GAMEFAB_TEST_API and GAMEFAB_TEST_TITLE to run it, and
+/// GAMEFAB_TEST_KEY (a secret key of the development environment) for bans. It is skipped otherwise.
 /// </summary>
 public sealed class LiveTests
 {
@@ -143,6 +144,79 @@ public sealed class LiveTests
         Assert.That(Code(() => two.GetAccountInfoAsync()), Is.EqualTo(GameFabErrorCodes.SessionEnded));
         Assert.That(ended, Is.EqualTo(1));
         Assert.That(two.IsSignedIn, Is.False);
+    }
+
+    [Test]
+    public async Task A_guest_adds_a_password_and_moves_to_another_device()
+    {
+        var name = "g" + Unique();
+        var phone = Client(TestTitle, "development");
+        var guest = await phone.LoginAsGuestAsync();
+        Assert.That(Code(() => phone.UnlinkGuestAsync()), Is.EqualTo(GameFabErrorCodes.LastIdentity));
+        await phone.AddUsernamePasswordAsync("correct horse", username: name);
+        Assert.That(Code(() => phone.AddUsernamePasswordAsync("correct horse", username: name + "x")),
+            Is.EqualTo(GameFabErrorCodes.AccountAlreadyLinked));
+
+        var storage = new MemoryStorage();
+        var headset = Client(TestTitle, "development", storage);
+        Assert.That((await headset.LoginWithUsernameAsync(name, "correct horse")).PlayerId, Is.EqualTo(guest.PlayerId));
+        await headset.LinkGuestAsync();
+        Assert.That((await Client(TestTitle, "development", storage).LoginAsGuestAsync(createAccount: false)).PlayerId,
+            Is.EqualTo(guest.PlayerId));
+
+        await phone.ChangePasswordAsync("correct horse", "battery staple");
+        Assert.That(Code(() => headset.GetAccountInfoAsync()), Is.EqualTo(GameFabErrorCodes.SessionEnded));
+        Assert.That((await phone.GetAccountInfoAsync()).Username, Is.EqualTo(name));
+    }
+
+    [Test]
+    public async Task A_custom_id_moves_only_by_force()
+    {
+        var id = "custom-" + Unique();
+        var one = Client(TestTitle, "development");
+        var two = Client(TestTitle, "development");
+        await one.LoginAsGuestAsync();
+        await two.LoginAsGuestAsync();
+        await one.LinkCustomIdAsync(id);
+        Assert.That(Code(() => two.LinkCustomIdAsync(id)), Is.EqualTo(GameFabErrorCodes.IdentityAlreadyLinked));
+        await two.LinkCustomIdAsync(id, forceLink: true);
+        Assert.That(Code(() => one.UnlinkCustomIdAsync(id)), Is.EqualTo(GameFabErrorCodes.IdentityNotLinked));
+        await two.UnlinkCustomIdAsync();
+        Assert.That((await two.GetAccountInfoAsync()).Identities.Single().Provider, Is.EqualTo("guest"));
+    }
+
+    [Test]
+    public async Task A_reported_and_banned_player_learns_why()
+    {
+        var key = Environment.GetEnvironmentVariable("GAMEFAB_TEST_KEY");
+        if (string.IsNullOrEmpty(key)) Assert.Ignore("GAMEFAB_TEST_KEY is not set.");
+        var good = Client(TestTitle, "development");
+        var bad = Client(TestTitle, "development");
+        await good.LoginAsGuestAsync();
+        await bad.LoginAsGuestAsync();
+        var left = await good.ReportPlayerAsync(bad.PlayerId, "Cheats.");
+        Assert.That(await good.ReportPlayerAsync(bad.PlayerId), Is.LessThan(left));
+
+        // What a trusted server does. The package has no such call, because a game must never hold a secret key.
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
+        using var ban = new HttpRequestMessage(
+            HttpMethod.Post, Environment.GetEnvironmentVariable("GAMEFAB_TEST_API") + "/v1/Admin/BanUsers")
+        {
+            Content = new StringContent(
+                "{\"bans\":[{\"playerId\":\"" + bad.PlayerId + "\",\"reason\":\"Cheating\",\"durationInHours\":2}]}",
+                Encoding.UTF8, "application/json"),
+        };
+        ban.Headers.Add("X-SecretKey", key);
+        var banned = await http.SendAsync(ban);
+        Assert.That(banned.IsSuccessStatusCode, Is.True, await banned.Content.ReadAsStringAsync());
+
+        foreach (var call in new AsyncTestDelegate[] { () => bad.GetAccountInfoAsync(), () => bad.LoginAsGuestAsync() })
+        {
+            var error = Assert.ThrowsAsync<GameFabException>(call);
+            Assert.That(error.Code, Is.EqualTo(GameFabErrorCodes.AccountBanned));
+            Assert.That(error.Ban.Reason, Is.EqualTo("Cheating"));
+            Assert.That(error.Ban.ExpiresAt, Is.EqualTo(DateTimeOffset.UtcNow.AddHours(2)).Within(TimeSpan.FromMinutes(5)));
+        }
     }
 
     private static string Code(AsyncTestDelegate call) => Assert.ThrowsAsync<GameFabException>(call).Code;

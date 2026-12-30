@@ -66,17 +66,20 @@ namespace GameFab
         public Task<LoginResult> LoginAsGuestAsync(
             bool createAccount = true, CancellationToken cancellationToken = default)
         {
-            var key = storage.Read(storagePrefix + GuestKey);
-            if (key == null)
-            {
-                key = NewGuestKey();
-                // Saved before it is sent: a player whose key was lost could never be reached again.
-                storage.Write(storagePrefix + GuestKey, key);
-            }
             return SignInAsync(
                 "Client/LoginAsGuest",
-                new JObject { ["guestKey"] = key, ["createAccount"] = createAccount },
+                new JObject { ["guestKey"] = DeviceGuestKey(), ["createAccount"] = createAccount },
                 Repeat.Safely, cancellationToken);
+        }
+
+        private string DeviceGuestKey()
+        {
+            var key = storage.Read(storagePrefix + GuestKey);
+            if (key != null) return key;
+            key = NewGuestKey();
+            // Saved before it is sent: a player whose key was lost could never be reached again.
+            storage.Write(storagePrefix + GuestKey, key);
+            return key;
         }
 
         /// <summary>

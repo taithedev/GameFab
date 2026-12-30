@@ -138,4 +138,17 @@ namespace GameFab
         [Preserve, JsonProperty("linkedAt", Required = Required.Always)]
         public DateTimeOffset LinkedAt { get; private set; }
     }
+
+    /// <summary>What a report answers.</summary>
+    [Preserve]
+    internal sealed class ReportAnswer
+    {
+        [Preserve, JsonConstructor]
+        internal ReportAnswer()
+        {
+        }
+
+        [Preserve, JsonProperty("submissionsRemaining", Required = Required.Always)]
+        internal int SubmissionsRemaining { get; private set; }
+    }
 }

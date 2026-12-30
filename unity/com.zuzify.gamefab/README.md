@@ -71,12 +71,20 @@ GameFabClient.Default.LoginAsGuestAsync().WithCallbacks(
 | `RegisterPlayerAsync`, `LoginWithEmailAsync`, `LoginWithUsernameAsync` | Accounts with a password |
 | `LoginWithCustomIdAsync` | An ID that your game chooses. Anyone who knows it can sign in with it |
 | `ResumeSessionAsync` | Continuing the last sign-in when the game starts |
+| `AddUsernamePasswordAsync` | Giving a guest a password, so they can play on another device |
+| `LinkGuestAsync`, `LinkCustomIdAsync` and their `Unlink` versions | Adding and removing ways to sign in to one player |
+| `ChangePasswordAsync`, `SendAccountRecoveryEmailAsync`, `ResetPasswordAsync` | Passwords |
+| `SendEmailVerificationAsync`, `VerifyEmailAsync` | Proving an email address |
 | `LogoutAsync` | Signing out here, or on every device |
 
 - A session is renewed by itself. The `SessionEnded` event says when the player has to sign in again.
-- A guest exists only on the device. If the game's data is removed, that player cannot be reached again.
+- A guest exists only on the device. If the game's data is removed, that player cannot be reached again, unless they added another way to sign in.
+- `forceLink` takes a sign-in away from the player who had it. Ask before you use it.
+- A banned player's calls fail with `AccountBanned` or `AddressBanned`. `error.Ban` has the reason and the end, which is null for a permanent ban.
+- `ReportPlayerAsync` tells your moderators about another player.
+- Emails need a mail service on the GameFab server. Until it has one, those calls fail with `NotConfigured` and HTTP status 501.
 - Sign-ins are kept in PlayerPrefs, which are **not encrypted**. To use the Keychain or another secure store, implement `IGameFabStorage` and pass it to `new GameFabClient(...)`.
 - Each sign-in sends the platform, the device model and the game's version. GameFab keeps them in the player's login history, so mention them in your privacy policy.
-- Password reset, linking several sign-ins to one player, and platform sign-ins such as Steam or Meta are not available yet.
+- Platform sign-ins such as Steam or Meta are not available yet.
 
 The **Quick start** sample in the Package Manager shows this in a scene.

@@ -6,6 +6,8 @@ A new package that replaces the 0.1.0 preview. Nothing from 0.1.0 is kept except
 
 - Settings and a connection test in **Project Settings > GameFab** and **Window > GameFab**.
 - Sign-in as a guest, with an email address, a username or a custom ID, and sessions that continue and renew themselves.
+- Linking several ways to sign in to one player, password changes and recovery, and email codes.
+- Ban details in errors, and player reports.
 - Reading the account, and reading and changing the profile.
 - `GetTitleInfoAsync`, for the title's name and the server time.
 - `await` or callbacks, typed errors, cancellation, timeouts, safe retries and optional call logging.

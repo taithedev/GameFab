@@ -138,6 +138,33 @@ public sealed class ClientTests
         Assert.That(script.Requests, Has.Count.EqualTo(1), "a refusal is not repeated");
     }
 
+    [TestCase("\"reason\":\"Cheating\",\"expiresAt\":\"2027-01-02T03:04:05Z\"", "Cheating", 2027)]
+    [TestCase("\"reason\":null,\"expiresAt\":null", null, null)]
+    public void A_ban_says_why_and_until_when(string ban, string reason, int? year)
+    {
+        var script = new Script().Answer(403, Error("AccountBanned", ",\"ban\":{" + ban + "}"));
+        var error = Failure(Client(script));
+        Assert.That(error.Code, Is.EqualTo(GameFabErrorCodes.AccountBanned));
+        Assert.That(error.Ban.Reason, Is.EqualTo(reason));
+        Assert.That(error.Ban.ExpiresAt?.UtcDateTime.Year, Is.EqualTo(year));
+        Assert.That(script.Requests, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Recovery_sends_what_the_service_expects_and_is_not_repeated()
+    {
+        const string nothing = "{\"data\":{},\"requestId\":\"r\"}";
+        var script = new Script().Answer(200, nothing).Answer(200, nothing).Fail(true);
+        var client = Client(script);
+        await client.SendAccountRecoveryEmailAsync("ann@example.test");
+        await client.ResetPasswordAsync("ann@example.test", "123456", "correct horse");
+        Assert.That(script.Requests[0].Body, Is.EqualTo("{\"email\":\"ann@example.test\"}"));
+        Assert.That(script.Requests[1].Body, Is.EqualTo(
+            "{\"email\":\"ann@example.test\",\"code\":\"123456\",\"newPassword\":\"correct horse\"}"));
+        Assert.ThrowsAsync<GameFabException>(() => client.SendAccountRecoveryEmailAsync("ann@example.test"));
+        Assert.That(script.Requests, Has.Count.EqualTo(3));
+    }
+
     [Test]
     public async Task Repeats_after_a_lost_connection_and_waits_longer_each_time()
     {

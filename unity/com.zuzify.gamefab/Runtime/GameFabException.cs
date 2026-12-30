@@ -9,7 +9,10 @@ namespace GameFab
     /// </summary>
     public static class GameFabErrorCodes
     {
-        /// <summary>The title ID, environment or API address is missing or not valid. Nothing was sent.</summary>
+        /// <summary>
+        /// With HTTP status 0, the title ID, environment or API address is missing or not valid, and nothing was
+        /// sent. With status 501, the service lacks something that the call needs, such as a way to send email.
+        /// </summary>
         public const string NotConfigured = "NotConfigured";
         /// <summary>The service could not be reached.</summary>
         public const string NetworkError = "NetworkError";
@@ -36,6 +39,20 @@ namespace GameFab
         public const string UsernameTaken = "UsernameTaken";
         /// <summary>Another player has this display name, and the title wants them to be unique.</summary>
         public const string DisplayNameTaken = "DisplayNameTaken";
+        /// <summary>The player is banned. See <see cref="GameFabException.Ban"/>.</summary>
+        public const string AccountBanned = "AccountBanned";
+        /// <summary>The player's network address is banned. See <see cref="GameFabException.Ban"/>.</summary>
+        public const string AddressBanned = "AddressBanned";
+        /// <summary>Another player has this sign-in. Linking with force takes it from them.</summary>
+        public const string IdentityAlreadyLinked = "IdentityAlreadyLinked";
+        /// <summary>This player has a password already.</summary>
+        public const string AccountAlreadyLinked = "AccountAlreadyLinked";
+        /// <summary>This player does not have the sign-in that should be removed.</summary>
+        public const string IdentityNotLinked = "IdentityNotLinked";
+        /// <summary>It is the player's only way to sign in, so it cannot be removed.</summary>
+        public const string LastIdentity = "LastIdentity";
+        /// <summary>The code from the email is wrong or too old.</summary>
+        public const string InvalidCode = "InvalidCode";
         /// <summary>The caller may not do this.</summary>
         public const string Forbidden = "Forbidden";
         /// <summary>The title's access policy does not allow this call.</summary>
@@ -64,6 +81,7 @@ namespace GameFab
             string requestId = null,
             IReadOnlyDictionary<string, string[]> fields = null,
             TimeSpan? retryAfter = null,
+            GameFabBan ban = null,
             Exception inner = null)
             : base(message, inner)
         {
@@ -72,6 +90,7 @@ namespace GameFab
             RequestId = requestId;
             Fields = fields ?? NoFields;
             RetryAfter = retryAfter;
+            Ban = ban;
         }
 
         /// <summary>What went wrong. One of <see cref="GameFabErrorCodes"/>, or a newer code.</summary>
@@ -88,5 +107,24 @@ namespace GameFab
 
         /// <summary>How long to wait before trying again, when the service said so.</summary>
         public TimeSpan? RetryAfter { get; }
+
+        /// <summary>The ban, when the player or their network address is banned. Otherwise null.</summary>
+        public GameFabBan Ban { get; }
+    }
+
+    /// <summary>Why and until when a player may not play.</summary>
+    public sealed class GameFabBan
+    {
+        internal GameFabBan(string reason, DateTimeOffset? expiresAt)
+        {
+            Reason = reason;
+            ExpiresAt = expiresAt;
+        }
+
+        /// <summary>The reason that a moderator gave, or null.</summary>
+        public string Reason { get; }
+
+        /// <summary>When the ban ends. Null when it is permanent.</summary>
+        public DateTimeOffset? ExpiresAt { get; }
     }
 }
